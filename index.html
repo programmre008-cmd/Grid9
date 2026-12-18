@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>รวมรูปอัตโนมัติ 9 รูป</title>
+<meta name="claude:search" content="เครื่องมือรวมรูปภาพอัตโนมัติ (collage maker) อัปโหลดรูปหลายรูป แล้วระบบจะจัดเป็นภาพตาราง 3x3 ทีละ 9 รูป ปรับขอบและสีพื้นหลังได้ ดาวน์โหลดเป็น JPG หรือ ZIP ทำงานในเบราว์เซอร์ทั้งหมด">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&display=swap">
+<style>
+:root{--bg:#f5f5f2;--fg:#1d1d1b;--mut:#6b6b66;--card:#fff;--bd:#d9d9d3;--ac:#2f6fed;--acf:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--fg:#eeeeea;--mut:#9a9a94;--card:#222220;--bd:#3a3a36;--ac:#6b9bff;--acf:#10131a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171716;--fg:#eeeeea;--mut:#9a9a94;--card:#222220;--bd:#3a3a36;--ac:#6b9bff;--acf:#10131a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Prompt","Noto Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+main{max-width:960px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.4rem;margin:0 0 4px}
+p.sub{margin:0 0 16px;color:var(--mut)}
+#drop{border:2px dashed var(--bd);background:var(--card);border-radius:14px;padding:32px 16px;text-align:center;cursor:pointer}
+#drop.over{border-color:var(--ac)}
+#drop b{display:block;font-size:1.05rem}
+#drop span{color:var(--mut);font-size:.9rem}
+.row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:16px 0}
+label{font-size:.9rem;color:var(--mut);display:flex;align-items:center;gap:8px}
+input[type=range]{width:120px}
+input[type=color]{width:36px;height:28px;border:1px solid var(--bd);border-radius:6px;padding:0;background:none}
+select{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:4px 8px}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.pri{background:var(--ac);color:var(--acf);border-color:var(--ac)}
+button:disabled{opacity:.5;cursor:default}
+#info{color:var(--mut);font-size:.9rem}
+.sheet{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:16px}
+.sheet header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.sheet canvas{width:100%;height:auto;display:block;border-radius:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>รวมรูปอัตโนมัติ ทีละ 9 รูป</h1>
+<p class="sub">เลือกรูปได้หลายรูป ระบบจะจัดเป็นภาพตาราง 3×3 ให้ทีละ 9 รูปโดยอัตโนมัติ (ทำงานในเครื่องคุณ ไม่อัปโหลดไปไหน)</p>
+
+<div id="drop"><b>คลิกหรือลากรูปมาวางที่นี่</b><span>เลือกได้ไม่จำกัดจำนวน เรียงตามชื่อไฟล์</span></div>
+<input id="file" type="file" accept="image/*" multiple hidden>
+
+<div class="row">
+  <label>ข้อความบนภาพ <input id="txt" type="text" value="21429 ตะวันนา2" placeholder="เว้นว่าง = ไม่แสดง" style="background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:6px 10px;font:inherit;width:200px"></label>
+  <label>ช่องว่าง <input id="gap" type="range" min="0" max="60" value="24"><span id="gapv">24</span></label>
+  <label>สีพื้นหลัง <input id="color" type="color" value="#ffffff"></label>
+  <label>สัดส่วนช่อง
+    <select id="ratio"><option value="1.3333" selected>แนวตั้ง 3:4</option><option value="1">จตุรัส 1:1</option><option value="0.75">แนวนอน 4:3</option></select>
+  </label>
+  <label>เรียง
+    <select id="order"><option value="name" selected>ตามชื่อไฟล์</option><option value="added">ตามลำดับที่เลือก</option></select>
+  </label>
+</div>
+<div class="row">
+  <button id="clear" disabled>ล้างทั้งหมด</button>
+  <button id="jpgall" class="pri" disabled>ดาวน์โหลด JPG ทุกภาพ</button>
+  <button id="zip" disabled>ดาวน์โหลดทั้งหมด (ZIP)</button>
+  <span id="info">ยังไม่ได้เลือกรูป</span>
+</div>
+<div id="out"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let files=[], bitmaps=new Map(), busy=false, again=false;
+const CW=600;
+
+$('drop').onclick=()=>$('file').click();
+$('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+['dragover','dragenter'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.add('over')}));
+['dragleave','drop'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.remove('over')}));
+$('drop').addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+['txt','gap','color','ratio','order'].forEach(id=>$(id).addEventListener('input',()=>{$('gapv').textContent=$('gap').value;render()}));
+$('clear').onclick=()=>{files=[];bitmaps.clear();render()};
+
+function addFiles(list){
+  for(const f of list){ if(f.type.startsWith('image/')) files.push(f); }
+  render();
+}
+
+async function bmp(f){
+  if(!bitmaps.has(f)){
+    try{bitmaps.set(f,await createImageBitmap(f,{imageOrientation:'from-image'}))}
+    catch{bitmaps.set(f,null)}
+  }
+  return bitmaps.get(f);
+}
+
+async function render(){
+  if(busy){again=true;return}
+  busy=true;
+  do{
+    again=false;
+    const out=$('out'); out.innerHTML='';
+    let list=files.slice();
+    if($('order').value==='name') list.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+    const n=list.length, sheets=Math.ceil(n/9);
+    $('info').textContent=n?`${n} รูป → ${sheets} ภาพรวม`:'ยังไม่ได้เลือกรูป';
+    $('clear').disabled=$('zip').disabled=$('jpgall').disabled=!n;
+    for(let s=0;s<sheets;s++){
+      if(again)break;
+      const chunk=list.slice(s*9,s*9+9);
+      const cv=await draw(chunk);
+      const box=document.createElement('div'); box.className='sheet';
+      box.innerHTML=`<header><b>ภาพที่ ${s+1}</b><button class="pri">ดาวน์โหลด JPG</button></header>`;
+      box.appendChild(cv);
+      box.querySelector('button').onclick=()=>save(cv,`collage-${String(s+1).padStart(2,'0')}.jpg`);
+      out.appendChild(box);
+    }
+  }while(again);
+  busy=false;
+}
+
+async function draw(chunk){
+  try{await document.fonts.load('600 72px "Prompt"',($('txt').value||'')+'ก')}catch{}
+  const g=+$('gap').value, ch=Math.round(CW*+$('ratio').value);
+  const cv=document.createElement('canvas');
+  const t=$('txt').value.trim(), band=t?130:0;
+  cv.width=3*CW+4*g; cv.height=3*ch+4*g+band;
+  const c=cv.getContext('2d');
+  const bgc=$('color').value;
+  c.fillStyle=bgc; c.fillRect(0,0,cv.width,cv.height);
+  if(t){
+    const v=parseInt(bgc.slice(1),16),lum=((v>>16)*.299+((v>>8)&255)*.587+(v&255)*.114);
+    c.fillStyle=lum>140?'#111':'#fff';
+    c.textAlign='center'; c.textBaseline='middle';
+    let fs=76; c.font=`600 ${fs}px "Prompt","Noto Sans Thai",Tahoma,sans-serif`;
+    while(c.measureText(t).width>cv.width-80&&fs>20){fs-=4;c.font=`600 ${fs}px "Prompt","Noto Sans Thai",Tahoma,sans-serif`}
+    c.fillText(t,cv.width/2,band/2+g/2);
+  }
+  for(let i=0;i<chunk.length;i++){
+    const b=await bmp(chunk[i]); if(!b)continue;
+    const x=g+(i%3)*(CW+g), y=band+g+Math.floor(i/3)*(ch+g);
+    const sc=Math.max(CW/b.width,ch/b.height), sw=CW/sc, sh=ch/sc;
+    c.drawImage(b,(b.width-sw)/2,(b.height-sh)/2,sw,sh,x,y,CW,ch);
+  }
+  return cv;
+}
+
+function blobOf(cv){return new Promise(r=>cv.toBlob(r,'image/jpeg',.92))}
+async function save(cv,name){
+  const b=await blobOf(cv), a=document.createElement('a');
+  a.href=URL.createObjectURL(b); a.download=name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$('jpgall').onclick=async()=>{
+  const btn=$('jpgall'), cvs=[...document.querySelectorAll('.sheet canvas')];
+  btn.disabled=true;
+  for(let i=0;i<cvs.length;i++){
+    btn.textContent=`กำลังดาวน์โหลด ${i+1}/${cvs.length}…`;
+    await save(cvs[i],`collage-${String(i+1).padStart(2,'0')}.jpg`);
+    await new Promise(r=>setTimeout(r,500));
+  }
+  btn.textContent='ดาวน์โหลด JPG ทุกภาพ'; btn.disabled=false;
+};
+$('zip').onclick=async()=>{
+  const btn=$('zip'); btn.disabled=true; btn.textContent='กำลังสร้าง ZIP…';
+  try{
+    const z=new JSZip(), cvs=[...document.querySelectorAll('.sheet canvas')];
+    for(let i=0;i<cvs.length;i++) z.file(`collage-${String(i+1).padStart(2,'0')}.jpg`,await blobOf(cvs[i]));
+    const b=await z.generateAsync({type:'blob'}), a=document.createElement('a');
+    a.href=URL.createObjectURL(b); a.download='collages.zip'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }catch(e){alert('สร้าง ZIP ไม่สำเร็จ ลองดาวน์โหลดทีละภาพแทน')}
+  btn.textContent='ดาวน์โหลดทั้งหมด (ZIP)'; btn.disabled=false;
+};
+</script>
+</body>
+</html>
